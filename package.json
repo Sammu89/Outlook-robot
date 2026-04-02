@@ -1,0 +1,24 @@
+{
+  "name": "outlook-web-automation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Playwright automation for Outlook Web with session reuse, parsing, filtering, and reply-all draft creation.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "setup:session": "tsx src/index.ts setup-session",
+    "task": "tsx src/index.ts task",
+    "dry-run": "tsx src/index.ts dry-run",
+    "inspect": "tsx src/index.ts inspect"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "jquery": "^3.7.1",
+    "playwright": "^1.52.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}

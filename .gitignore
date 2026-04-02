@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+user-data/
+state/*.json
+output/logs/*.log
+output/results/*.json
+output/screenshots/*.png
