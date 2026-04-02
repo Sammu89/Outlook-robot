@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import path from "node:path";
-import { TaskCriteria, ParsedArgs, AppConfig, RunOptions, SessionMode } from "./types.js";
+import { TaskCriteria, ParsedArgs, AppConfig, RunOptions, SessionMode, ComposeMessageInput } from "./types.js";
 
 dotenv.config();
 
@@ -72,12 +72,18 @@ export const parseCliArgs = (argv: string[]): ParsedArgs => {
     positionals.push(token);
   }
 
-  if (!["setup-session", "task", "dry-run", "inspect"].includes(command)) {
+  if (!["setup-session", "task", "dry-run", "inspect", "compose"].includes(command)) {
     throw new Error(`Unknown command: ${command}`);
   }
 
   return { command, flags, positionals };
 };
+
+const splitEmails = (value: string | undefined): string[] =>
+  (value ?? "")
+    .split(/[;,]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 const keywordsFromQuery = (query: string): string[] =>
   query
@@ -181,4 +187,22 @@ export const buildRunOptions = (args: ParsedArgs, config: AppConfig): RunOptions
     confirmSend,
     criteria
   };
+};
+
+export const buildComposeMessageInput = (args: ParsedArgs): ComposeMessageInput => {
+  const to = splitEmails(typeof args.flags.to === "string" ? args.flags.to : "");
+  const cc = splitEmails(typeof args.flags.cc === "string" ? args.flags.cc : "");
+  const subject = typeof args.flags.subject === "string" ? args.flags.subject : "Ajouter un objet";
+  const body = typeof args.flags.body === "string" ? args.flags.body : "";
+  const send = String(args.flags.send ?? "false") === "true";
+
+  if (to.length === 0) {
+    throw new Error("Compose requires at least one recipient via --to=\"name@example.com\"");
+  }
+
+  if (!body.trim()) {
+    throw new Error("Compose requires a message body via --body=\"...\"");
+  }
+
+  return { to, cc, subject, body, send };
 };

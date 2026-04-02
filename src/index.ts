@@ -1,8 +1,9 @@
-import { buildRunOptions, loadConfig, parseCliArgs } from "./config.js";
+import { buildComposeMessageInput, buildRunOptions, loadConfig, parseCliArgs } from "./config.js";
 import { Logger } from "./logger.js";
 import { runSetupSession } from "./commands/setup-session.js";
 import { runTask } from "./commands/run-task.js";
 import { runInspect } from "./commands/inspect.js";
+import { runComposeMessage } from "./commands/compose-message.js";
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
@@ -21,6 +22,9 @@ const main = async (): Promise<void> => {
       return;
     case "inspect":
       await runInspect(config, options, logger);
+      return;
+    case "compose":
+      await runComposeMessage(config, options, buildComposeMessageInput(args), logger);
       return;
     default:
       throw new Error(`Unsupported command: ${String(args.command)}`);

@@ -1,7 +1,7 @@
 export type SessionMode = "persistent" | "storageState";
 
 export type ParsedArgs = {
-  command: "setup-session" | "task" | "dry-run" | "inspect";
+  command: "setup-session" | "task" | "dry-run" | "inspect" | "compose";
   flags: Record<string, string | boolean>;
   positionals: string[];
 };
@@ -91,4 +91,12 @@ export type RunOptions = {
   allowSend: boolean;
   confirmSend?: string;
   criteria: TaskCriteria;
+};
+
+export type ComposeMessageInput = {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  send: boolean;
 };

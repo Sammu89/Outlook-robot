@@ -12,6 +12,7 @@ This project is designed for local use on a real user machine. It is not designe
 - Navigates to a folder by name, including custom folders
 - Opens visible emails from that folder
 - Triggers either `Répondre` or `Répondre à tous`
+- Can create a brand-new message from the main Outlook page
 - Extracts:
   - subject
   - sender
@@ -155,6 +156,18 @@ Inspect the currently opened email:
 npm run inspect
 ```
 
+Create a new draft message:
+
+```bash
+npm run compose -- --to="person@example.com" --cc="copy@example.com" --subject="Ajouter un objet" --body="Bonjour,\n\nVoici le message.\n\nCordialement,"
+```
+
+Send a new message:
+
+```bash
+npm run compose -- --to="person@example.com" --cc="copy@example.com" --subject="Ajouter un objet" --body="Bonjour,\n\nVoici le message.\n\nCordialement," --send=true --allowSend=true --confirmSend=I_UNDERSTAND
+```
+
 ## Command reference
 
 ### `npm run setup:session`
@@ -187,6 +200,20 @@ Reply mode options:
 
 Parses the currently opened email and writes the result JSON.
 
+### `npm run compose -- --to="..." --subject="..." --body="..."`
+
+Opens `Nouveau message`, fills:
+
+- `À`
+- `Cc`
+- subject
+- body
+
+Then:
+
+- saves as draft by default
+- sends with `Ctrl+Enter` only if all send flags are explicitly passed
+
 ## Session model
 
 ### Persistent mode
@@ -214,6 +241,7 @@ Use it only if persistent mode is not suitable.
 - No automatic login
 - No automatic sending by default
 - Draft creation only in normal task mode
+- New-message compose sends only with explicit send flags
 - Strong send protection:
   - `--allowSend=true`
   - `--confirmSend=I_UNDERSTAND`
@@ -249,6 +277,8 @@ Use the already authenticated Outlook Web session to:
 - open a visible email row
 - extract email fields from the Outlook reading pane
 - optionally draft a reply or reply-all without sending
+- optionally open `Nouveau message`, fill `À`, `Cc`, subject, and body
+- only send new outgoing mail when explicitly requested with send flags
 
 ### Required assumptions
 

@@ -39,6 +39,11 @@ export const selectors = {
     '[data-testid="message-subject"]',
     'h1'
   ],
+  newMessageButton: [
+    '[role="button"][aria-label="Nouveau message"]',
+    'button:has-text("Nouveau message")',
+    '[aria-label="New mail"]'
+  ],
   replyButton: [
     '[role="button"][aria-label="Répondre"]',
     '[role="button"][aria-label*="Reply"]',
@@ -69,6 +74,26 @@ export const selectors = {
     '.dMm6A',
     '.gXGox'
   ],
+  composeToField: [
+    '[role="dialog"] [aria-label^="À"]',
+    '[role="dialog"] [aria-label^="To"]',
+    '[role="dialog"] input[aria-label^="À"]',
+    '[role="dialog"] input[aria-label^="To"]'
+  ],
+  composeCcToggle: [
+    '[role="dialog"] button:has-text("Cc")',
+    '[role="dialog"] [role="button"]:has-text("Cc")',
+    '[role="dialog"] button[aria-label*="Cc"]'
+  ],
+  composeCcField: [
+    '[role="dialog"] [aria-label^="Cc"]',
+    '[role="dialog"] input[aria-label^="Cc"]'
+  ],
+  composeSubjectField: [
+    '[role="dialog"] input[aria-label*="Ajouter un objet"]',
+    '[role="dialog"] input[placeholder*="Ajouter un objet"]',
+    '[role="dialog"] input[aria-label*="Add a subject"]'
+  ],
   saveDraftIndicator: [
     'text=/Saved to Drafts/i',
     'text=/Salvo em Rascunhos/i',
@@ -78,6 +103,8 @@ export const selectors = {
     'text=/Salvando em Rascunhos/i'
   ],
   sendButton: [
+    '[role="dialog"] [role="button"][aria-label*="Envoyer"]',
+    '[role="dialog"] [role="button"][aria-label*="Send"]',
     '[role="button"][aria-label*="Send"]',
     '[role="button"][aria-label*="Enviar"]',
     '[role="button"][aria-label*="Envoyer"]'

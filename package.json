@@ -9,7 +9,8 @@
     "setup:session": "tsx src/index.ts setup-session",
     "task": "tsx src/index.ts task",
     "dry-run": "tsx src/index.ts dry-run",
-    "inspect": "tsx src/index.ts inspect"
+    "inspect": "tsx src/index.ts inspect",
+    "compose": "tsx src/index.ts compose"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
