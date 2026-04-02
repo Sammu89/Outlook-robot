@@ -1,6 +1,6 @@
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import { Page } from "playwright";
+import { Locator, Page } from "playwright";
 import { selectors } from "./selectors.js";
 import { ThreadData } from "../types.js";
 import { Logger } from "../logger.js";
@@ -10,6 +10,17 @@ const findVisibleSelector = async (page: Page, candidates: readonly string[]): P
     const locator = page.locator(selector).first();
     if (await locator.isVisible().catch(() => false)) {
       return selector;
+    }
+  }
+
+  return null;
+};
+
+const findVisibleLocator = async (page: Page, candidates: readonly string[]): Promise<Locator | null> => {
+  for (const selector of candidates) {
+    const locator = page.locator(selector).first();
+    if (await locator.isVisible().catch(() => false)) {
+      return locator;
     }
   }
 
@@ -26,11 +37,12 @@ const validateSendAllowed = (allowSend: boolean, confirmSend?: string): void => 
   }
 };
 
-export const createReplyAllDraft = async (
+export const createReplyDraft = async (
   page: Page,
   logger: Logger,
   thread: ThreadData,
   draftText: string,
+  replyMode: "reply" | "replyAll",
   reviewMode: boolean,
   allowSend: boolean,
   confirmSend?: string
@@ -41,15 +53,24 @@ export const createReplyAllDraft = async (
     throw new Error("Recipients are not visible in the opened thread. Refusing to draft.");
   }
 
-  const replySelector = await findVisibleSelector(page, selectors.replyAllButton);
+  const replySelector = await findVisibleSelector(
+    page,
+    replyMode === "replyAll" ? selectors.replyAllButton : selectors.replyButton
+  );
   if (!replySelector) {
-    throw new Error("Reply all button is not visible.");
+    throw new Error(`${replyMode === "replyAll" ? "Reply all" : "Reply"} button is not visible.`);
   }
 
   await page.locator(replySelector).first().click();
+  const composeModal = await findVisibleLocator(page, selectors.composeModal);
+  if (!composeModal) {
+    throw new Error("Compose modal did not appear after triggering reply.");
+  }
+  await composeModal.waitFor({ state: "visible", timeout: 10_000 });
+
   const editorSelector = await findVisibleSelector(page, selectors.composeEditor);
   if (!editorSelector) {
-    throw new Error("Compose editor did not appear after Reply all.");
+    throw new Error("Compose editor did not appear inside the reply modal.");
   }
 
   const editor = page.locator(editorSelector).first();
@@ -67,7 +88,7 @@ export const createReplyAllDraft = async (
     }
   }, "");
   await editor.type(draftText, { delay: 8 });
-  await logger.info(`Inserted reply-all draft text for thread ${thread.id}`);
+  await logger.info(`Inserted ${replyMode === "replyAll" ? "reply-all" : "reply"} draft text for thread ${thread.id}`);
 
   if (reviewMode) {
     const rl = readline.createInterface({ input, output });

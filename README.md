@@ -11,6 +11,7 @@ This project is designed for local use on a real user machine. It is not designe
 - Reuses the same browser window in persistent mode
 - Navigates to a folder by name, including custom folders
 - Opens visible emails from that folder
+- Triggers either `Répondre` or `Répondre à tous`
 - Extracts:
   - subject
   - sender
@@ -142,6 +143,12 @@ Task mode with explicit flags:
 npm run task -- --folder="Nouveau Ortho" --query="ortho" --days=30 --draftReply="I will review this and get back to you."
 ```
 
+Reply only instead of reply-all:
+
+```bash
+npm run task -- --folder="Nouveau Ortho" --query="ortho" --replyMode=reply --draftReply="Merci, je vous réponds rapidement."
+```
+
 Inspect the currently opened email:
 
 ```bash
@@ -169,7 +176,12 @@ Does not create drafts. It:
 
 ### `npm run task -- ...`
 
-Runs the same flow, but creates reply-all drafts unless `dryRun` is enabled.
+Runs the same flow, but creates reply drafts unless `dryRun` is enabled.
+
+Reply mode options:
+
+- `--replyMode=reply`
+- `--replyMode=replyAll`
 
 ### `npm run inspect`
 
@@ -236,7 +248,7 @@ Use the already authenticated Outlook Web session to:
 - navigate to a mailbox folder
 - open a visible email row
 - extract email fields from the Outlook reading pane
-- optionally draft a reply-all without sending
+- optionally draft a reply or reply-all without sending
 
 ### Required assumptions
 

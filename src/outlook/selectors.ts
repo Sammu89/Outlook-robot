@@ -39,6 +39,13 @@ export const selectors = {
     '[data-testid="message-subject"]',
     'h1'
   ],
+  replyButton: [
+    '[role="button"][aria-label="Répondre"]',
+    '[role="button"][aria-label*="Reply"]',
+    '[role="button"][aria-label*="Responder"]',
+    'button:has-text("Répondre")',
+    'button:has-text("Reply")'
+  ],
   replyAllButton: [
     '[role="button"][aria-label*="Reply all"]',
     '[role="button"][aria-label*="Responder a todos"]',
@@ -48,12 +55,19 @@ export const selectors = {
     'button:has-text("Répondre à tous")'
   ],
   composeEditor: [
+    '[role="dialog"] [role="textbox"][aria-label*="Corps du message"]',
+    '[role="dialog"] [contenteditable="true"][aria-label*="Corps du message"]',
     '[role="textbox"][aria-label*="Message body"]',
     '[role="textbox"][aria-label*="Corpo da mensagem"]',
     '[role="textbox"][aria-label*="Corps du message"]',
     '[contenteditable="true"][aria-label*="Message body"]',
     '[contenteditable="true"][aria-label*="Corps du message"]',
     '[contenteditable="true"][data-lexical-editor="true"]'
+  ],
+  composeModal: [
+    '[role="dialog"]',
+    '.dMm6A',
+    '.gXGox'
   ],
   saveDraftIndicator: [
     'text=/Saved to Drafts/i',

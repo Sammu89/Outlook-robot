@@ -15,7 +15,7 @@ export type TaskCriteria = {
   recipientContains?: string;
   draftReply?: string;
   instruction?: string;
-  action: "draft-reply-all";
+  action: "draft-reply" | "draft-reply-all";
 };
 
 export type ThreadMessage = {

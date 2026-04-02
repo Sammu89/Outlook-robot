@@ -86,6 +86,27 @@ const keywordsFromQuery = (query: string): string[] =>
     .map((value) => value.trim())
     .filter(Boolean);
 
+const detectActionFromInstruction = (instruction: string): TaskCriteria["action"] => {
+  const lowered = instruction.toLowerCase();
+  if (
+    lowered.includes("reply all")
+    || lowered.includes("répondre à tous")
+    || lowered.includes("responder a todos")
+  ) {
+    return "draft-reply-all";
+  }
+
+  if (
+    lowered.includes("reply")
+    || lowered.includes("répondre")
+    || lowered.includes("responder")
+  ) {
+    return "draft-reply";
+  }
+
+  return "draft-reply-all";
+};
+
 const detectFolderFromInstruction = (instruction: string, fallback: string): string => {
   const lowered = instruction.toLowerCase();
   if (lowered.includes("nouveau ortho")) {
@@ -119,7 +140,7 @@ export const parseInstruction = (instruction: string, config: AppConfig): TaskCr
     days: daysMatch ? Number(daysMatch[1]) : config.defaultDays,
     draftReply: sayingMatch?.[1]?.trim(),
     instruction,
-    action: "draft-reply-all"
+    action: detectActionFromInstruction(instruction)
   };
 };
 
@@ -146,7 +167,7 @@ export const buildRunOptions = (args: ParsedArgs, config: AppConfig): RunOptions
       senderContains: typeof args.flags.senderContains === "string" ? args.flags.senderContains : undefined,
       recipientContains: typeof args.flags.recipientContains === "string" ? args.flags.recipientContains : undefined,
       draftReply: typeof args.flags.draftReply === "string" ? args.flags.draftReply : undefined,
-      action: "draft-reply-all"
+      action: String(args.flags.replyMode ?? "replyAll") === "reply" ? "draft-reply" : "draft-reply-all"
     };
   }
 

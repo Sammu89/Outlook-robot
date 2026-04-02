@@ -4,7 +4,7 @@ import { AppConfig, AuditEntry, RunOptions, ThreadData } from "../types.js";
 import { Logger } from "../logger.js";
 import { openSession } from "../session.js";
 import { matchesRowPreview, matchesThread } from "../outlook/filter.js";
-import { createReplyAllDraft } from "../outlook/reply.js";
+import { createReplyDraft } from "../outlook/reply.js";
 import { ensureOutlookLoaded, gotoFolder, gotoOutlookHome, listVisibleMessageRows, openMessageRow } from "../outlook/navigation.js";
 import { parseOpenedThread } from "../outlook/parser.js";
 import { pauseBeforeClose } from "../browser-control.js";
@@ -104,11 +104,12 @@ export const runTask = async (config: AppConfig, options: RunOptions, logger: Lo
         }
 
         await openMessageRow(session.page, thread.id, logger, thread.rowPreview);
-        await createReplyAllDraft(
+        await createReplyDraft(
           session.page,
           logger,
           thread,
           draftText,
+          options.criteria.action === "draft-reply" ? "reply" : "replyAll",
           options.review,
           options.allowSend,
           options.confirmSend
