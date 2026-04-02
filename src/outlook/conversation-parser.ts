@@ -17,6 +17,36 @@ export type ConversationThread = {
 const compact = (value: string): string => value.replace(/\s+/g, " ").trim();
 const clean = (value: string): string => compact(value).replace(/^[^\p{L}\p{N}\[]+/u, "").trim();
 const TIMESTAMP_PATTERN = /(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\s+\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}/u;
+const BODY_START_PATTERN = /\b(Bonjour|Bonsoir|Salut)\b/i;
+const BODY_END_PATTERNS = [
+  /À très vite[,!]?/i,
+  /Bien à toi[,!]?/i,
+  /Bien cordialement[,!]?/i,
+  /Cordialement[,!]?/i
+];
+
+const sanitizeBody = (value: string): string => {
+  let text = value
+    .replace(/@font-face[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/\.rps_[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/Tout enregistrer dans OneDrive[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/Télécharger tout[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "");
+
+  const startMatch = text.match(BODY_START_PATTERN);
+  if (startMatch?.index !== undefined) {
+    text = text.slice(startMatch.index);
+  }
+
+  for (const pattern of BODY_END_PATTERNS) {
+    const match = text.match(pattern);
+    if (match?.index !== undefined) {
+      text = text.slice(0, match.index + match[0].length);
+      break;
+    }
+  }
+
+  return compact(text);
+};
 
 const normalizeAuthor = (value: string): string => {
   const cleaned = clean(value);
@@ -90,7 +120,7 @@ export const parseVisibleConversation = async (page: Page): Promise<Conversation
     let timestamp = compact(message.timestamp);
     const to = [...new Set(message.to.map(clean).filter(Boolean))];
     const cc = [...new Set(message.cc.map(clean).filter(Boolean))];
-    let bodyText = compact(message.bodyText);
+        let bodyText = sanitizeBody(message.bodyText);
 
     if (!timestamp) {
       const timestampMatch = bodyText.match(TIMESTAMP_PATTERN);
@@ -101,16 +131,16 @@ export const parseVisibleConversation = async (page: Page): Promise<Conversation
 
     if (author) {
       bodyText = bodyText.replace(new RegExp(`^[A-Z]{1,4}${author.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}`), "");
-      bodyText = compact(bodyText);
+        bodyText = sanitizeBody(bodyText);
     }
 
     bodyText = bodyText.replace(/^(SL|NM|AB|CB)?Vous/iu, "");
     bodyText = bodyText.replace(/^[A-Z]{1,4}/u, "");
-    bodyText = compact(bodyText);
+        bodyText = sanitizeBody(bodyText);
 
     if (timestamp) {
       bodyText = bodyText.replace(timestamp, "");
-      bodyText = compact(bodyText);
+            bodyText = sanitizeBody(bodyText);
     }
 
     const bodyFingerprint = bodyText.slice(0, 160);

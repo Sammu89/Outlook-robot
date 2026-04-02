@@ -75,6 +75,9 @@ export const selectors = {
     '.gXGox'
   ],
   composeToField: [
+    '[id$="_TO"]',
+    '[role="dialog"] [id$="_TO"]',
+    '[role="dialog"] [aria-label="À"]',
     '[role="dialog"] [aria-label^="À"]',
     '[role="dialog"] [aria-label^="To"]',
     '[role="dialog"] input[aria-label^="À"]',
@@ -86,10 +89,16 @@ export const selectors = {
     '[role="dialog"] button[aria-label*="Cc"]'
   ],
   composeCcField: [
+    '[id$="_CC"]',
+    '[role="dialog"] [id$="_CC"]',
+    '[role="dialog"] [aria-label="Cc"]',
     '[role="dialog"] [aria-label^="Cc"]',
     '[role="dialog"] input[aria-label^="Cc"]'
   ],
   composeSubjectField: [
+    'input[placeholder*="Ajouter un objet"]',
+    'input[aria-label*="Objet"]',
+    'input[id$="_SUBJECT"]',
     '[role="dialog"] input[aria-label*="Ajouter un objet"]',
     '[role="dialog"] input[placeholder*="Ajouter un objet"]',
     '[role="dialog"] input[aria-label*="Add a subject"]'

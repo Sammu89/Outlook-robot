@@ -3,7 +3,7 @@ import { Logger } from "../logger.js";
 import { openSession } from "../session.js";
 import { ensureOutlookLoaded, gotoOutlookHome } from "../outlook/navigation.js";
 import { parseOpenedThread } from "../outlook/parser.js";
-import { pauseBeforeClose } from "../browser-control.js";
+import { logBrowserDisposition, shouldCloseSession } from "../browser-control.js";
 
 export const runInspect = async (config: AppConfig, options: RunOptions, logger: Logger): Promise<void> => {
   const session = await openSession(config, logger, options.mode);
@@ -16,12 +16,10 @@ export const runInspect = async (config: AppConfig, options: RunOptions, logger:
     console.log(JSON.stringify(parsed, null, 2));
     await logger.info(`Wrote inspect result to ${resultPath}`);
     await session.saveStorageState();
-    await pauseBeforeClose(
-      options.keepBrowserOpen && !session.reusedExistingBrowser,
-      logger,
-      "inspect the opened Outlook thread"
-    );
+    await logBrowserDisposition(session, options.keepBrowserOpen, logger, "inspect the opened Outlook thread");
   } finally {
-    await session.close();
+    if (shouldCloseSession(session, options.keepBrowserOpen)) {
+      await session.close();
+    }
   }
 };

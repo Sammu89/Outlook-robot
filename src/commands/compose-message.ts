@@ -4,7 +4,7 @@ import { Logger } from "../logger.js";
 import { openSession } from "../session.js";
 import { ensureOutlookLoaded, gotoOutlookHome } from "../outlook/navigation.js";
 import { selectors } from "../outlook/selectors.js";
-import { pauseBeforeClose } from "../browser-control.js";
+import { logBrowserDisposition, shouldCloseSession } from "../browser-control.js";
 
 const findVisibleSelector = async (page: Page, candidates: readonly string[]): Promise<string | null> => {
   for (const selector of candidates) {
@@ -14,6 +14,18 @@ const findVisibleSelector = async (page: Page, candidates: readonly string[]): P
     }
   }
 
+  return null;
+};
+
+const waitForComposeModal = async (page: Page, timeout = 5000): Promise<string | null> => {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    const selector = await findVisibleSelector(page, selectors.composeModal);
+    if (selector) {
+      return selector;
+    }
+    await page.waitForTimeout(250);
+  }
   return null;
 };
 
@@ -41,6 +53,14 @@ const fillAddressField = async (page: Page, selector: string, values: string[]):
   }
 };
 
+const insertTextAboveSignature = async (page: Page, selector: string, text: string): Promise<void> => {
+  const editor = page.locator(selector).first();
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+Home").catch(() => undefined);
+  await page.keyboard.press("Home").catch(() => undefined);
+  await page.keyboard.type(`${text}\n\n`, { delay: 8 });
+};
+
 export const runComposeMessage = async (
   config: AppConfig,
   options: RunOptions,
@@ -53,15 +73,17 @@ export const runComposeMessage = async (
     await gotoOutlookHome(session.page, config.baseUrl, logger);
     await ensureOutlookLoaded(session.page, logger);
 
-    await session.page.keyboard.press("KeyN").catch(async () => {
-      const selector = await findVisibleSelector(session.page, selectors.newMessageButton);
-      if (!selector) {
-        throw new Error("Unable to trigger Nouveau message.");
-      }
-      await session.page.locator(selector).first().click();
-    });
+    const selector = await findVisibleSelector(session.page, selectors.newMessageButton);
+    if (!selector) {
+      throw new Error("Unable to find Nouveau message on the main Outlook page.");
+    }
+    await session.page.locator(selector).first().click();
 
-    const modalSelector = await findVisibleSelector(session.page, selectors.composeModal);
+    let modalSelector = await waitForComposeModal(session.page, 5000);
+    if (!modalSelector) {
+      await session.page.keyboard.press("KeyN").catch(() => undefined);
+      modalSelector = await waitForComposeModal(session.page, 5000);
+    }
     if (!modalSelector) {
       throw new Error("Compose modal did not open.");
     }
@@ -98,9 +120,7 @@ export const runComposeMessage = async (
     if (!editorSelector) {
       throw new Error("Compose body editor not found.");
     }
-    const editor = session.page.locator(editorSelector).first();
-    await editor.click();
-    await session.page.keyboard.type(input.body, { delay: 8 });
+    await insertTextAboveSignature(session.page, editorSelector, input.body);
 
     ensureSendAllowed(input.send, options);
 
@@ -124,12 +144,10 @@ export const runComposeMessage = async (
     });
     await logger.info(`Wrote compose result to ${resultPath}`);
     await session.saveStorageState();
-    await pauseBeforeClose(
-      options.keepBrowserOpen && !session.reusedExistingBrowser,
-      logger,
-      "review the compose action"
-    );
+    await logBrowserDisposition(session, options.keepBrowserOpen, logger, "review the compose action");
   } finally {
-    await session.close();
+    if (shouldCloseSession(session, options.keepBrowserOpen)) {
+      await session.close();
+    }
   }
 };

@@ -85,6 +85,12 @@ const splitEmails = (value: string | undefined): string[] =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const decodeEscapedText = (value: string): string =>
+  value
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\t/g, "\t");
+
 const keywordsFromQuery = (query: string): string[] =>
   query
     .split(/[,\n]/)
@@ -192,8 +198,8 @@ export const buildRunOptions = (args: ParsedArgs, config: AppConfig): RunOptions
 export const buildComposeMessageInput = (args: ParsedArgs): ComposeMessageInput => {
   const to = splitEmails(typeof args.flags.to === "string" ? args.flags.to : "");
   const cc = splitEmails(typeof args.flags.cc === "string" ? args.flags.cc : "");
-  const subject = typeof args.flags.subject === "string" ? args.flags.subject : "Ajouter un objet";
-  const body = typeof args.flags.body === "string" ? args.flags.body : "";
+  const subject = typeof args.flags.subject === "string" ? decodeEscapedText(args.flags.subject) : "Ajouter un objet";
+  const body = typeof args.flags.body === "string" ? decodeEscapedText(args.flags.body) : "";
   const send = String(args.flags.send ?? "false") === "true";
 
   if (to.length === 0) {

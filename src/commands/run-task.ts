@@ -7,7 +7,7 @@ import { matchesRowPreview, matchesThread } from "../outlook/filter.js";
 import { createReplyDraft } from "../outlook/reply.js";
 import { ensureOutlookLoaded, gotoFolder, gotoOutlookHome, listVisibleMessageRows, openMessageRow } from "../outlook/navigation.js";
 import { parseOpenedThread } from "../outlook/parser.js";
-import { pauseBeforeClose } from "../browser-control.js";
+import { logBrowserDisposition, shouldCloseSession } from "../browser-control.js";
 
 const takeFailureScreenshot = async (page: Page, logger: Logger, label: string): Promise<string> => {
   const filePath = logger.buildScreenshotPath(label);
@@ -147,12 +147,10 @@ export const runTask = async (config: AppConfig, options: RunOptions, logger: Lo
     });
     await logger.info(`Wrote task result to ${resultPath}`);
     await session.saveStorageState();
-    await pauseBeforeClose(
-      options.keepBrowserOpen && !session.reusedExistingBrowser,
-      logger,
-      "review the mailbox after task execution"
-    );
+    await logBrowserDisposition(session, options.keepBrowserOpen, logger, "review the mailbox after task execution");
   } finally {
-    await session.close();
+    if (shouldCloseSession(session, options.keepBrowserOpen)) {
+      await session.close();
+    }
   }
 };

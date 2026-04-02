@@ -5,11 +5,178 @@ import { parseThreadWithOutlookJs } from "./outlookjs.js";
 
 const compact = (value: string): string => value.replace(/\s+/g, " ").trim();
 const cleanText = (value: string): string => compact(value).replace(/^[^\p{L}\p{N}\[]+/u, "").trim();
+const looksLikeEmail = (value: string): boolean => /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value);
+const resolvedContactCache = new Map<string, string>();
+const BODY_START_PATTERN = /\b(Bonjour|Bonsoir|Salut)\b/i;
+const BODY_END_PATTERNS = [
+  /À très vite[,!]?/i,
+  /Bien à toi[,!]?/i,
+  /Bien cordialement[,!]?/i,
+  /Cordialement[,!]?/i
+];
+
+const sanitizeMessageBody = (value: string): string => {
+  let text = value
+    .replace(/@font-face[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/\.rps_[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/Tout enregistrer dans OneDrive[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "")
+    .replace(/Télécharger tout[\s\S]*?(?=\b(Bonjour|Bonsoir|Salut)\b)/i, "");
+
+  const startMatch = text.match(BODY_START_PATTERN);
+  if (startMatch?.index !== undefined) {
+    text = text.slice(startMatch.index);
+  }
+
+  for (const pattern of BODY_END_PATTERNS) {
+    const match = text.match(pattern);
+    if (match?.index !== undefined) {
+      text = text.slice(0, match.index + match[0].length);
+      break;
+    }
+  }
+
+  return compact(text);
+};
+const normalizeResolvedContact = (name: string, email: string): string => {
+  const trimmedName = cleanText(name);
+  const trimmedEmail = cleanText(email).replace(/^mailto:/i, "");
+  if (!trimmedName || !trimmedEmail) {
+    return trimmedName || trimmedEmail;
+  }
+  return trimmedEmail;
+};
+
+const extractEmailFromVisibleCard = async (page: Page): Promise<string | null> => page.evaluate(() => {
+  const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  const buttonWithAria = Array.from(document.querySelectorAll('button[aria-label], [role="button"][aria-label]'))
+    .find((element) => /Adresse de courrier/i.test(element.getAttribute("aria-label") ?? ""));
+  const ariaLabel = buttonWithAria?.getAttribute("aria-label") ?? "";
+  const ariaMatch = ariaLabel.match(emailPattern);
+  if (ariaMatch) {
+    return ariaMatch[0];
+  }
+
+  const contentLine = Array.from(document.querySelectorAll("span, div"))
+    .find((element) => {
+      const node = element as HTMLElement;
+      const style = window.getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      return style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0 && emailPattern.test(text);
+    });
+  const contentLineText = (contentLine?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const contentLineMatch = contentLineText.match(emailPattern);
+  if (contentLineMatch) {
+    return contentLineMatch[0];
+  }
+
+  const visibleElements = Array.from(document.querySelectorAll("body *"))
+    .filter((element) => {
+      const node = element as HTMLElement;
+      const style = window.getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0;
+    });
+
+  for (const element of visibleElements) {
+    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!/Adresse de courrier/i.test(text)) {
+      continue;
+    }
+
+    const match = text.match(emailPattern);
+    if (match) {
+      return match[0];
+    }
+
+    const parentText = (element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const parentMatch = parentText.match(emailPattern);
+    if (parentMatch) {
+      return parentMatch[0];
+    }
+  }
+
+  const bodyText = document.body.innerText.replace(/\s+/g, " ").trim();
+  const globalMatch = bodyText.match(/Adresse de courrier[^A-Z0-9._%+-]*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
+  return globalMatch?.[1] ?? null;
+});
+
+const resolveContactCardEmail = async (page: Page, name: string): Promise<string | null> => {
+  const trimmedName = cleanText(name);
+  if (!trimmedName || looksLikeEmail(trimmedName)) {
+    return looksLikeEmail(trimmedName) ? trimmedName : null;
+  }
+
+  const readingPaneSelector = selectors.readingPane[0] ?? "#ConversationReadingPaneContainer";
+  const candidates = [
+    page.locator(`${readingPaneSelector} [role="button"]`).filter({ hasText: trimmedName }).first(),
+    page.locator(`${readingPaneSelector} button`).filter({ hasText: trimmedName }).first(),
+    page.locator(`${readingPaneSelector} span`).filter({ hasText: trimmedName }).first(),
+    page.locator(`${readingPaneSelector} div`).filter({ hasText: trimmedName }).first()
+  ];
+
+  for (const candidate of candidates) {
+    if (!await candidate.isVisible().catch(() => false)) {
+      continue;
+    }
+
+    await candidate.click({ timeout: 5_000 }).catch(() => undefined);
+    await page.waitForTimeout(750);
+    const email = await extractEmailFromVisibleCard(page);
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(250);
+    if (email) {
+      return email;
+    }
+  }
+
+  return null;
+};
+
+const enrichContacts = async (page: Page, thread: ThreadData): Promise<ThreadData> => {
+  const resolveEntry = async (value: string): Promise<string> => {
+    const cleaned = cleanText(value);
+    if (!cleaned || looksLikeEmail(cleaned) || /<[^>]+>/.test(cleaned)) {
+      return cleaned;
+    }
+
+    if (resolvedContactCache.has(cleaned)) {
+      return normalizeResolvedContact(cleaned, resolvedContactCache.get(cleaned) ?? cleaned);
+    }
+
+    const resolved = await resolveContactCardEmail(page, cleaned);
+    if (!resolved) {
+      resolvedContactCache.set(cleaned, cleaned);
+      return cleaned;
+    }
+
+    resolvedContactCache.set(cleaned, resolved);
+    return normalizeResolvedContact(cleaned, resolved);
+  };
+
+  const resolveEntries = async (values: string[]): Promise<string[]> => {
+    const resolved: string[] = [];
+    for (const value of values) {
+      const entry = await resolveEntry(value);
+      if (entry) {
+        resolved.push(entry);
+      }
+    }
+    return resolved;
+  };
+
+  return {
+    ...thread,
+    participants: await resolveEntries(thread.participants),
+    to: await resolveEntries(thread.to),
+    cc: await resolveEntries(thread.cc)
+  };
+};
 
 export const parseOpenedThread = async (page: Page, rowId: string, rowPreview = ""): Promise<ThreadData> => {
   const outlookJsParsed = await parseThreadWithOutlookJs(page, rowId, rowPreview).catch(() => null);
   if (outlookJsParsed) {
-    return outlookJsParsed;
+    return enrichContacts(page, outlookJsParsed);
   }
 
   await page.waitForTimeout(1_000);
@@ -160,7 +327,7 @@ export const parseOpenedThread = async (page: Page, rowId: string, rowPreview = 
 
   const subject = cleanText(data.subject) || cleanText(rowPreview);
   const participants = Array.from(new Set([cleanText(data.sender), ...data.participants.map(cleanText)].filter(Boolean)));
-  const fallbackBodyText = compact(
+  const fallbackBodyText = sanitizeMessageBody(
     data.messageBodyText
     || data.focusedMailText
       .replace(subject, "")
@@ -173,7 +340,7 @@ export const parseOpenedThread = async (page: Page, rowId: string, rowPreview = 
     bodyText: fallbackBodyText
   }];
 
-  return {
+  const thread: ThreadData = {
     id: rowId,
     rowPreview,
     subject,
@@ -184,11 +351,13 @@ export const parseOpenedThread = async (page: Page, rowId: string, rowPreview = 
     messages: fallbackMessages.map((message) => ({
       author: cleanText(message.author ?? ""),
       timestamp: compact(message.timestamp ?? ""),
-      bodyText: compact(message.bodyText)
+      bodyText: sanitizeMessageBody(message.bodyText)
     })),
     timestamps: data.timestamps.map(compact),
     matchedKeywords: [],
     rowMeta: {},
     parser: "fallback"
   };
+
+  return enrichContacts(page, thread);
 };

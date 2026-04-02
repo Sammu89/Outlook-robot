@@ -55,6 +55,17 @@ Relevant code:
 - `src/outlook/parser.ts`
 - `src/outlook/navigation.ts`
 
+## Multi-message tasks
+
+When a task depends on understanding several emails before deciding what to write, the safer pattern is:
+
+1. Open and scrape all relevant messages first
+2. Save the extracted data to structured JSON
+3. Review or process that JSON as the working dataset
+4. Only then generate the final draft or reply
+
+This is better than drafting message-by-message because the robot gets the full picture before it writes anything. It reduces partial reasoning, avoids acting on incomplete context, and makes the final email easier to audit.
+
 ## Current status
 
 Verified live against a French Outlook Web tenant:

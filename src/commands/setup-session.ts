@@ -2,7 +2,7 @@ import { AppConfig } from "../types.js";
 import { Logger } from "../logger.js";
 import { openSession } from "../session.js";
 import { ensureOutlookLoaded, gotoOutlookHome } from "../outlook/navigation.js";
-import { pauseBeforeClose } from "../browser-control.js";
+import { logBrowserDisposition, shouldCloseSession } from "../browser-control.js";
 
 export const runSetupSession = async (config: AppConfig, logger: Logger): Promise<void> => {
   const session = await openSession(config, logger, "persistent");
@@ -21,6 +21,8 @@ export const runSetupSession = async (config: AppConfig, logger: Logger): Promis
 
   await session.saveStorageState();
   await logger.info("Session setup completed. Future runs can reuse the persistent profile or storage state.");
-  await pauseBeforeClose(config.keepBrowserOpen && !session.reusedExistingBrowser, logger, "manual inspection after setup-session");
-  await session.close();
+  await logBrowserDisposition(session, config.keepBrowserOpen, logger, "manual inspection after setup-session");
+  if (shouldCloseSession(session, config.keepBrowserOpen)) {
+    await session.close();
+  }
 };

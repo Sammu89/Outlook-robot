@@ -37,6 +37,13 @@ const validateSendAllowed = (allowSend: boolean, confirmSend?: string): void => 
   }
 };
 
+const insertTextAboveExistingContent = async (page: Page, editor: Locator, text: string): Promise<void> => {
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+Home").catch(() => undefined);
+  await page.keyboard.press("Home").catch(() => undefined);
+  await page.keyboard.type(`${text}\n\n`, { delay: 8 });
+};
+
 export const createReplyDraft = async (
   page: Page,
   logger: Logger,
@@ -74,20 +81,7 @@ export const createReplyDraft = async (
   }
 
   const editor = page.locator(editorSelector).first();
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+A").catch(() => undefined);
-  await page.keyboard.press("Backspace").catch(() => undefined);
-  await editor.evaluate((node, value) => {
-    if (node instanceof HTMLElement) {
-      node.focus();
-      if ("value" in node) {
-        (node as HTMLInputElement | HTMLTextAreaElement).value = "";
-      } else {
-        node.textContent = "";
-      }
-    }
-  }, "");
-  await editor.type(draftText, { delay: 8 });
+  await insertTextAboveExistingContent(page, editor, draftText);
   await logger.info(`Inserted ${replyMode === "replyAll" ? "reply-all" : "reply"} draft text for thread ${thread.id}`);
 
   if (reviewMode) {

@@ -1,17 +1,30 @@
-import readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+import { SessionHandle } from "./session.js";
 import { Logger } from "./logger.js";
 
-export const pauseBeforeClose = async (enabled: boolean, logger: Logger, reason: string): Promise<void> => {
-  if (!enabled) {
+export const logBrowserDisposition = async (
+  session: SessionHandle,
+  keepBrowserOpen: boolean,
+  logger: Logger,
+  reason: string
+): Promise<void> => {
+  if (!keepBrowserOpen) {
     return;
   }
 
-  await logger.info(`Browser kept open: ${reason}`);
-  const rl = readline.createInterface({ input, output });
-  try {
-    await rl.question("Outlook will stay open. Press Enter here when you want the browser session to close. ");
-  } finally {
-    rl.close();
+  if (session.mode === "persistent") {
+    if (session.reusedExistingBrowser) {
+      await logger.info(`Leaving the existing Outlook browser window open: ${reason}`);
+      return;
+    }
+
+    await logger.info(`Leaving the launched Outlook browser window open: ${reason}`);
   }
+};
+
+export const shouldCloseSession = (session: SessionHandle, keepBrowserOpen: boolean): boolean => {
+  if (!keepBrowserOpen) {
+    return true;
+  }
+
+  return session.mode !== "persistent";
 };
