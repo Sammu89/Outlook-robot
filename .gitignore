@@ -3,6 +3,9 @@ dist/
 .env
 user-data/
 state/*.json
-output/logs/*.log
-output/results/*.json
-output/screenshots/*.png
+output/logs/*
+output/results/*
+output/screenshots/*
+!output/logs/.gitkeep
+!output/results/.gitkeep
+!output/screenshots/.gitkeep
