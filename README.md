@@ -21,6 +21,40 @@ This project is designed for local use on a real user machine. It is not designe
 - Supports dry-run and draft creation modes
 - Stores structured JSON audit results and screenshots
 
+## Conversation chronology
+
+The robot can now parse a full visible Outlook conversation thread instead of treating the reading pane as a single text blob.
+
+How it works:
+
+1. It reads the active thread from `#ConversationReadingPaneContainer`
+2. It finds Outlook message blocks inside the thread
+3. It extracts per-message fields:
+   - author
+   - timestamp
+   - recipients when available
+   - visible body text
+4. It deduplicates repeated Outlook DOM blocks
+5. It reconstructs the real message sequence in chronological order
+
+Why this matters:
+
+- Outlook often renders duplicate message blocks in the DOM
+- simple thread scraping is not enough to know whether Samuel replied
+- chronology parsing is required to decide whether a conversation is still pending
+
+Current practical result:
+
+- the robot can identify unique messages in a visible thread
+- it can distinguish messages from `Samuel LECA` from messages sent by others
+- it can reason about whether a thread already contains a reply from Samuel
+
+Relevant code:
+
+- `src/outlook/conversation-parser.ts`
+- `src/outlook/parser.ts`
+- `src/outlook/navigation.ts`
+
 ## Current status
 
 Verified live against a French Outlook Web tenant:
@@ -313,6 +347,8 @@ Use the already authenticated Outlook Web session to:
   - browser reuse, persistent profile, storage state fallback
 - `src/outlook/navigation.ts`
   - folder navigation, message row listing, row opening
+- `src/outlook/conversation-parser.ts`
+  - unique message extraction and chronology reconstruction inside a thread
 - `src/outlook/parser.ts`
   - subject/sender/recipient/body extraction
 - `src/outlook/reply.ts`
